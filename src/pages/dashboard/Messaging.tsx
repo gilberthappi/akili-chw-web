@@ -1426,31 +1426,10 @@ export const Messaging: React.FC = () => {
                             isSingleMedia
                               ? ""
                               : isMine
-                              ? `bg-primary text-white rounded-br-xs shadow-primary/10 font-normal ${isChat ? "rounded-tr-none" : ""}`
-                              : `bg-white text-slate-800 rounded-bl-xs border border-slate-200/90 ${isChat ? "rounded-tl-none" : ""}`
+                              ? `bg-primary text-white rounded-br-xs shadow-primary/10 font-normal ${isChat ? "rounded-tr-[4px]" : ""}`
+                              : `bg-white text-slate-800 rounded-bl-xs border border-slate-200/90 ${isChat ? "rounded-tl-[4px]" : ""}`
                           }`}
                         >
-                          {isChat && !isMine && (
-                            <>
-                              <span
-                                className="pointer-events-none absolute -left-[7px] top-0 h-3 w-2.5 bg-slate-200"
-                                style={{ clipPath: "polygon(100% 0, 0 0, 100% 100%)" }}
-                                aria-hidden
-                              />
-                              <span
-                                className="pointer-events-none absolute -left-[5px] top-0 h-[11px] w-2 bg-white"
-                                style={{ clipPath: "polygon(100% 0, 0 0, 100% 100%)" }}
-                                aria-hidden
-                              />
-                            </>
-                          )}
-                          {isChat && isMine && (
-                            <span
-                              className="pointer-events-none absolute -right-[7px] top-0 h-3 w-2.5 bg-primary"
-                              style={{ clipPath: "polygon(0 0, 100% 0, 0 100%)" }}
-                              aria-hidden
-                            />
-                          )}
                           {isGroup && (
                             <p className={`text-xs font-semibold leading-none mb-1 truncate ${isMine ? "text-right text-white/90" : senderNameColor}`}>
                               {senderName}
@@ -1525,7 +1504,7 @@ export const Messaging: React.FC = () => {
                           ) : null}
 
                           {msg.attachments && msg.attachments.length > 0 && (
-                            <div className={`${msg.content ? "mt-2 space-y-1.5" : "space-y-1.5"} ${isSingleMedia ? "overflow-hidden rounded-2xl" : ""}`}>
+                            <div className={`${msg.content ? "mt-2 space-y-1.5" : "space-y-1.5"} ${isSingleMedia ? `overflow-hidden rounded-2xl ${isChat ? (isMine ? "rounded-tr-[4px]" : "rounded-tl-[4px]") : ""}` : ""}`}>
                               {msg.attachments.map((att, idx) => (
                                 <MessageMedia
                                   key={idx}
