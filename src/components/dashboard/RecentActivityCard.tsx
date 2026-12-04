@@ -60,29 +60,31 @@ const getInitials = (name: string): string => {
   return name.slice(0, 2).toUpperCase();
 };
 
-// Relative time: compact on mobile (2s, 4m, 3h, 2d, 3w), longer label on sm+
+// Relative time: compact on mobile (2s, 4m, 3h, 2d, 3mo, 1y), longer label on sm+
 const relativeTime = (iso: string, compact = false): string => {
   const diff = Math.max(0, Date.now() - new Date(iso).getTime());
   const secs = Math.floor(diff / 1000);
   const mins = Math.floor(secs / 60);
   const hrs = Math.floor(mins / 60);
   const days = Math.floor(hrs / 24);
-  const weeks = Math.floor(days / 7);
+  const months = Math.floor(days / 30);
+  const years = Math.floor(days / 365);
 
   if (compact) {
     if (secs < 60) return `${Math.max(secs, 1)}s`;
     if (mins < 60) return `${mins}m`;
     if (hrs < 24) return `${hrs}h`;
-    if (days < 7) return `${days}d`;
-    if (weeks < 5) return `${weeks}w`;
-    return `${Math.max(Math.floor(days / 30), 1)}mo`;
+    if (days < 30) return `${days}d`;
+    if (months < 12) return `${Math.max(months, 1)}mo`;
+    return `${Math.max(years, 1)}y`;
   }
 
   if (mins < 1) return "Just now";
   if (mins < 60) return `${mins}m ago`;
   if (hrs < 24) return `${hrs}h ago`;
-  if (days < 7) return `${days}d ago`;
-  return `${weeks}w ago`;
+  if (days < 30) return `${days}d ago`;
+  if (months < 12) return `${months}mo ago`;
+  return `${Math.max(years, 1)}y ago`;
 };
 
 const ActivityRow: React.FC<{ item: IActivityItem }> = ({ item }) => (

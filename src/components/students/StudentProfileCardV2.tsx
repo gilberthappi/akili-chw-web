@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Phone,
   MapPin,
@@ -7,10 +7,15 @@ import {
   CheckCircle2,
   User as UserIcon,
   PhoneCall,
+  Loader2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import { getOrCreateDirectChat } from "@/services/directChat.service";
 
 interface StudentProfileCardV2Props {
+  userId: string;
   fullNames: string;
   phone: string;
   photo?: string | null;
@@ -23,6 +28,7 @@ interface StudentProfileCardV2Props {
 }
 
 export const StudentProfileCardV2: React.FC<StudentProfileCardV2Props> = ({
+  userId,
   fullNames,
   phone,
   photo,
@@ -34,7 +40,23 @@ export const StudentProfileCardV2: React.FC<StudentProfileCardV2Props> = ({
   completedCoursesCount = 0,
 }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [openingChat, setOpeningChat] = useState(false);
   const isActive = String(status).toUpperCase() === "ACTIVE";
+
+  const openChat = async () => {
+    if (!userId || openingChat) return;
+    setOpeningChat(true);
+    try {
+      const chat = await getOrCreateDirectChat(userId);
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      navigate(`/messaging?chatId=${chat.id}`);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Could not open this chat");
+    } finally {
+      setOpeningChat(false);
+    }
+  };
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden flex flex-col">
@@ -87,10 +109,12 @@ export const StudentProfileCardV2: React.FC<StudentProfileCardV2Props> = ({
             </a>
           )}
           <button
-            onClick={() => navigate("/messaging")}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F3E8FF] hover:bg-[#E9D5FF] text-[#7E22CE] text-xs font-bold transition-colors"
+            type="button"
+            onClick={openChat}
+            disabled={openingChat || !userId}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F3E8FF] hover:bg-[#E9D5FF] text-[#7E22CE] text-xs font-bold transition-colors disabled:opacity-60"
           >
-            <MessageSquare size={14} />
+            {openingChat ? <Loader2 size={14} className="animate-spin" /> : <MessageSquare size={14} />}
             Chat
           </button>
         </div>

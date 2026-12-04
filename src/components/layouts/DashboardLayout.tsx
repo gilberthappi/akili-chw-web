@@ -428,7 +428,7 @@ const AdminSidebar = ({
             <div className='flex-shrink-0'>
               <ProfileAvatar
                 name={`${user?.fullNames || "User"}}`}
-                size='w-8 h-8'
+                size='w-12 h-12'
                 photo={photoUrl || undefined}
                 rounded={true}
               />
@@ -665,7 +665,16 @@ const DashboardLayout = ({
       {/* Main Content */}
       <div className='flex-1 flex flex-col transition-all h-screen overflow-hidden'>
         <TopBar onMenuClick={() => setSidebarVisible((s) => !s)} />
-        <main className={mainClassName ?? 'flex-1 p-4 overflow-y-auto bg-white'}>{children}</main>
+        <main
+          className={
+            mainClassName ??
+            (location.pathname === "/messaging"
+              ? "flex-1 min-h-0 overflow-hidden p-4 bg-white flex flex-col"
+              : "flex-1 p-4 overflow-y-auto bg-white")
+          }
+        >
+          {children}
+        </main>
       </div>
 
       {/* Overlay for mobile sidebar */}

@@ -9,6 +9,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { formatDurationHours } from "@/utils/formats/duration";
 
 interface LearningActivityV2Props {
   courses?: ICourseStatEntry[];
@@ -37,7 +38,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
               <span className="truncate">{item.name}</span>
             </span>
             <span className="font-black text-gray-900 shrink-0 whitespace-nowrap ml-2">
-              {item.value}h
+              {formatDurationHours(Number(item.value))}
             </span>
           </div>
         ))}
@@ -174,8 +175,6 @@ export const LearningActivityV2: React.FC<LearningActivityV2Props> = ({
     timeframe === "Weekly"
       ? totalCompletedHoursRaw
       : totalCompletedHoursRaw * 2.4;
-  const displayHours = Math.floor(displayHoursRaw);
-  const displayMinutes = Math.round((displayHoursRaw - displayHours) * 60);
 
   const weeklyLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const monthlyLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
@@ -210,13 +209,8 @@ export const LearningActivityV2: React.FC<LearningActivityV2Props> = ({
         <div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-2xl font-black text-gray-900 tracking-tight">
-              {displayHours}
+              {formatDurationHours(displayHoursRaw)}
             </span>
-            <span className="text-xs font-bold text-gray-500">hours</span>
-            <span className="text-2xl font-black text-gray-900 tracking-tight ml-1">
-              {displayMinutes}
-            </span>
-            <span className="text-xs font-bold text-gray-500">minutes</span>
           </div>
           <p className="text-[11px] font-semibold text-gray-400 mt-0.5">
             {timeframe === "Weekly" ? "Weekly" : "Monthly"} progress across{" "}
@@ -325,7 +319,7 @@ export const LearningActivityV2: React.FC<LearningActivityV2Props> = ({
       <div className="grid grid-cols-3 gap-3">
         <div className="bg-[#EAF3FC] rounded-2xl p-3 text-center">
           <p className="text-xs font-extrabold text-gray-900">
-            {displayHours}h {displayMinutes}m
+            {formatDurationHours(displayHoursRaw)}
           </p>
           <p className="text-[10px] font-semibold text-gray-500 truncate mt-0.5">
             {timeframe} Module Activity
@@ -333,7 +327,7 @@ export const LearningActivityV2: React.FC<LearningActivityV2Props> = ({
         </div>
         <div className="bg-[#EAF3FC] rounded-2xl p-3 text-center">
           <p className="text-xs font-extrabold text-gray-900">
-            {peakDayHours.toFixed(1)}h
+            {formatDurationHours(peakDayHours)}
           </p>
           <p className="text-[10px] font-semibold text-gray-500 truncate mt-0.5">
             Peak day activity

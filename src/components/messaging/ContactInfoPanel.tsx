@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { X, Search, BellOff, Bell, Ban, UserX, Trash2, Pencil, LogOut, AlertTriangle, IdCard, Clock, Globe, SlidersHorizontal } from "lucide-react";
+import { X, Search, BellOff, Bell, Ban, UserX, Trash2, Pencil, LogOut, AlertTriangle, Clock, Globe, SlidersHorizontal } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/common/Button";
 import ComboboxField from "@/components/common/form/ComboboxField";
@@ -9,7 +8,6 @@ import { IConversation, IUser } from "@/types";
 import { conversationAvatarColor, realPhoto, formatRelativeTime } from "./avatarStyles";
 import { useMuteConversation } from "@/hooks/useConversations";
 import { useBlockedUsers, useBlockUser, useUnblockUser } from "@/hooks/useUserRelations";
-import { getDirectChatWithMessages } from "@/services/directChat.service";
 import { useNotificationsContext } from "@/contexts/NotificationsContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
@@ -52,21 +50,6 @@ export const ContactInfoPanel: React.FC<ContactInfoPanelProps> = ({
   const { onlineUserIds, lastSeenByUserId } = useNotificationsContext();
   const isOnline = isDirect && otherParticipant ? onlineUserIds.has(otherParticipant.userId) : false;
   const lastSeen = isDirect && otherParticipant ? lastSeenByUserId[otherParticipant.userId] : undefined;
-
-  // The conversation list only carries {id, fullNames, photo} per user — fetch the richer
-  // profile (phone/email) for the contact-information section when viewing a direct chat.
-  const { data: directChatDetails } = useQuery(
-    ["direct-chat-details", conversation.id],
-    () => getDirectChatWithMessages(conversation.id),
-    { enabled: isDirect, staleTime: 1000 * 60 }
-  );
-  const chatDetail = directChatDetails?.chat;
-  const contactDetails =
-    isDirect && chatDetail
-      ? chatDetail.user1.id === chatDetail.otherUserId
-        ? chatDetail.user1
-        : chatDetail.user2
-      : undefined;
 
   const muteMutation = useMuteConversation();
   const { data: blockedUsers = [] } = useBlockedUsers();
@@ -159,30 +142,6 @@ export const ContactInfoPanel: React.FC<ContactInfoPanelProps> = ({
           </span>
         )}
       </div>
-
-      {isDirect && (
-        <div className="p-4 border-b border-gray-200">
-          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3 flex items-center gap-1.5">
-            <IdCard size={14} />
-            Contact Information
-          </h4>
-          <div className="space-y-2 text-sm">
-            {contactDetails?.phoneNumber && (
-              <div className="flex justify-between">
-                <span className="text-gray-500">Phone</span>
-                <span className="text-gray-900">{contactDetails.phoneNumber}</span>
-              </div>
-            )}
-            {contactDetails?.email && (
-              <div className="flex justify-between">
-                <span className="text-gray-500">Email</span>
-                <span className="text-gray-900 truncate ml-2">{contactDetails.email}</span>
-              </div>
-            )}
-            {!contactDetails && <p className="text-gray-400">Loading...</p>}
-          </div>
-        </div>
-      )}
 
       {isDirect && (
         <div className="p-4 border-b border-gray-200">

@@ -41,6 +41,7 @@ import {
   V2_TABLE_ROW,
 } from "@/components/dashboard/v2/widgets/admin/v2CardStyles";
 import { TrendLineChart } from "./TrendLineChart";
+import { formatDaysAgo } from "@/utils/formats/duration";
 import { ActiveLearnersMap } from "@/components/attendance/ActiveLearnersMap";
 
 const PAGE_SIZE = 20;
@@ -65,12 +66,7 @@ const trendOf = (w?: IActivenessWindow) =>
       }
     : undefined;
 
-const lastActiveText = (days: number | null) => {
-  if (days === null) return "Never";
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return `${days} days ago`;
-};
+const lastActiveText = (days: number | null) => formatDaysAgo(days);
 
 export const AttendanceAnalytics: React.FC = () => {
   const navigate = useNavigate();

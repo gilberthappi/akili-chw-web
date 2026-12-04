@@ -238,6 +238,7 @@ export const StudentDetailsV2: React.FC = () => {
         <aside className="lg:col-span-4 xl:col-span-3 relative">
           <div className="lg:sticky lg:top-4 z-10">
             <StudentProfileCardV2
+              userId={studentInfo.userId}
               fullNames={fullNames}
               phone={phone}
               photo={photo}

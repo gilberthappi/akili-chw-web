@@ -26,6 +26,7 @@ export interface IGroupChatRaw {
   creator?: { id: string; fullNames: string; photo?: string | null };
   participants: IGroupParticipantRaw[];
   lastMessage?: IDirectMessageRaw | null;
+  muted?: boolean;
 }
 
 export interface IGroupCommentRaw {

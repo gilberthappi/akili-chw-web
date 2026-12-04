@@ -11,6 +11,7 @@ import {
   PieChart,
 } from 'lucide-react';
 import api from '@/services/api';
+import { formatDurationSeconds } from '@/utils/formats/duration';
 import { V2KpiCard, V2KpiSkeleton, V2PageHeader, V2SearchInput } from '@/components/v2/V2Page';
 import {
   V2_CARD_SHELL,
@@ -54,12 +55,7 @@ const formatTime = (iso: string) =>
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-RW', { day: '2-digit', month: 'short', year: 'numeric' });
 
-const formatDuration = (sec: number): string => {
-  if (!sec) return '—';
-  const m = Math.floor(sec / 60);
-  if (m < 60) return `${m}m`;
-  return `${Math.floor(m / 60)}h ${m % 60}m`;
-};
+const formatDuration = (sec: number): string => (sec ? formatDurationSeconds(sec) : '—');
 
 const STATUS_STYLE: Record<string, string> = {
   UPCOMING:  V2_PILL_BLUE,

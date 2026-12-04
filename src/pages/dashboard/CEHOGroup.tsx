@@ -192,7 +192,7 @@ const CEHOGroupPage = () => {
   const initialTab: TabType =
     tabFromUrl === "learning" || tabFromUrl === "meetings" || tabFromUrl === "members"
       ? tabFromUrl
-      : "members";
+      : "learning";
   const initialStatus: StatusFilterType =
     statusFromUrl === "TODAY" ||
     statusFromUrl === "THIS_WEEK" ||
@@ -215,6 +215,14 @@ const CEHOGroupPage = () => {
   useEffect(() => {
     if (tabFromUrl === "learning" || tabFromUrl === "meetings" || tabFromUrl === "members") {
       setActiveTab(tabFromUrl);
+    } else {
+      setActiveTab("learning");
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("tab", "learning");
+        next.delete("status");
+        return next;
+      }, { replace: true });
     }
     if (
       statusFromUrl === "TODAY" ||

@@ -105,6 +105,7 @@ export const useGetMessages = (
   limit = 50,
   offset = 0,
 ) => {
+  const queryClient = useQueryClient();
   const queryFn = async (): Promise<IMessage[]> => {
     if (!conversationId || !type) return [];
 
@@ -120,6 +121,20 @@ export const useGetMessages = (
     }
     const res: any = await getCommunityPosts(conversationId, limit, offset);
     const posts = Array.isArray(res) ? res : res?.data || res?.posts || [];
+    await queryClient.cancelQueries({ queryKey: ["unread-counts"] });
+    queryClient.setQueryData(
+      ["unread-counts"],
+      (old: { unreadByConversationId: Record<string, number>; totalUnread: number } | undefined) => {
+        if (!old?.unreadByConversationId) return old;
+        const prev = old.unreadByConversationId[conversationId] || 0;
+        if (!prev) return old;
+        return {
+          unreadByConversationId: { ...old.unreadByConversationId, [conversationId]: 0 },
+          totalUnread: Math.max(0, (old.totalUnread || 0) - prev),
+        };
+      },
+    );
+    void queryClient.invalidateQueries({ queryKey: ["unread-counts"] });
     return posts.map((p: any) => normalizeCommunityPost(p, conversationId));
   };
 

@@ -13,6 +13,7 @@ import {
   buildLearnerListSearch,
   LEARNER_LIST_PATH,
 } from "@/utils/dashboardLearnerNav";
+import { formatDurationHours } from "@/utils/formats/duration";
 
 interface CourseEngagementTableProps {
   courseAnalytics: ICourseAnalytics | null;
@@ -254,7 +255,7 @@ export const CourseEngagementTable: React.FC<CourseEngagementTableProps> = ({
                           }
                         />
                         <span className='text-xs font-medium text-gray-700'>
-                          {row.avgHours.toFixed(1)}h
+                          {formatDurationHours(row.avgHours)}
                         </span>
                       </span>
                     ) : (

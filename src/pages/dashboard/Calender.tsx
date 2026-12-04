@@ -171,6 +171,7 @@ function parseStreamRoomIdFromScheduleResponse(
 
 async function scheduleEbumenyiMeeting(params: {
   startsAt: string;
+  endsAt?: string;
   hostEmail: string;
   title: string;
   userId: string;
@@ -181,6 +182,7 @@ async function scheduleEbumenyiMeeting(params: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       startsAt: params.startsAt,
+      endsAt: params.endsAt,
       hostEmail: params.hostEmail,
       description: params.title,
       userId: params.userId,
@@ -634,9 +636,14 @@ const Calendar: React.FC = () => {
       setIsCreatingMeeting(true);
       try {
         const dateStr = eventData.date.toISOString().split("T")[0];
-        const startTime = eventData.time.split(" - ")[0];
+        const [startTime, endTime] = eventData.time.split(" - ");
         const localDateTime = new Date(`${dateStr}T${startTime}:00`);
         const startsAt = localDateTime.toISOString();
+        const endDateTime = endTime ? new Date(`${dateStr}T${endTime}:00`) : null;
+        const endsAt =
+          endDateTime && !Number.isNaN(endDateTime.getTime())
+            ? endDateTime.toISOString()
+            : undefined;
 
         const payload = buildEventBackendPayload(finalEventData);
         const calendarEventId = editingEvent?.id as string | undefined;
@@ -658,6 +665,7 @@ const Calendar: React.FC = () => {
           // overwrite the stored link — the room ID is fixed at creation.
           const scheduled = await scheduleEbumenyiMeeting({
             startsAt,
+            endsAt,
             hostEmail: eventData.hostEmail,
             title: eventData.title,
             userId: user.id,
@@ -690,6 +698,7 @@ const Calendar: React.FC = () => {
 
           const scheduled = await scheduleEbumenyiMeeting({
             startsAt,
+            endsAt,
             hostEmail: eventData.hostEmail,
             title: eventData.title,
             userId: user.id,

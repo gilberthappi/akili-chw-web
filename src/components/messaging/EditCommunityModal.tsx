@@ -47,7 +47,9 @@ export const EditCommunityModal: React.FC<EditCommunityModalProps> = ({
 
     try {
       setUploadingPhoto(true);
-      const url = await uploadFileByType(file, "image");
+      const uploaded = await uploadFileByType(file);
+      const url = uploaded.data?.url;
+      if (!url) throw new Error("Upload failed");
       setPhotoUrl(url);
       toast.success("Community photo uploaded");
     } catch (err) {

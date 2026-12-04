@@ -1,4 +1,5 @@
 import api from "./api";
+import { formatDurationMinutes } from "@/utils/formats/duration";
 
 export type StudyPeriod = "morning" | "afternoon" | "evening" | "night";
 
@@ -54,12 +55,8 @@ export const getStudyTimeOverview = async (
   return (await api.get(`/study-time/overview?${qs}`)).data;
 };
 
-export const formatStudyMinutes = (minutes: number): string => {
-  if (minutes < 60) return `${minutes}m`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m ? `${h}h ${m}m` : `${h}h`;
-};
+export const formatStudyMinutes = (minutes: number): string =>
+  formatDurationMinutes(minutes);
 
 export const formatHourRange = (hour: number | null): string =>
   hour === null ? "—" : `${String(hour).padStart(2, "0")}:00–${String((hour + 1) % 24).padStart(2, "0")}:00`;

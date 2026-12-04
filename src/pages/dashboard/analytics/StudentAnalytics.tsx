@@ -18,6 +18,7 @@ import {
   V2_TABLE_HEAD,
   V2_TABLE_ROW,
 } from "@/components/dashboard/v2/widgets/admin/v2CardStyles";
+import { formatDurationHours, formatTimeAgo } from "@/utils/formats/duration";
 
 const BAND_COLORS: Record<string, string> = {
   excellent: "bg-[#3363AD]",
@@ -27,13 +28,7 @@ const BAND_COLORS: Record<string, string> = {
   failing: "bg-red-500",
 };
 
-const formatLastActive = (value: string) => {
-  const hours = Math.floor((Date.now() - new Date(value).getTime()) / 3_600_000);
-  if (hours < 1) return "Just now";
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-};
+const formatLastActive = (value: string) => formatTimeAgo(value);
 
 const Empty: React.FC<{ Icon: typeof Users; text: string }> = ({ Icon, text }) => (
   <div className={`${V2_EMPTY} py-8 flex flex-col items-center justify-center`}>
@@ -74,7 +69,7 @@ export const StudentAnalytics: React.FC = () => {
           />
           <V2KpiCard
             label='Avg study time'
-            value={`${(analytics?.avgStudyTime?.value ?? 0).toFixed(1)}h`}
+            value={formatDurationHours(analytics?.avgStudyTime?.value ?? 0)}
             Icon={Clock}
             accent='text-purple-600 dark:text-purple-400'
             trend={analytics?.avgStudyTime?.trend}
@@ -184,7 +179,7 @@ export const StudentAnalytics: React.FC = () => {
                   <span className='min-w-0 flex-1'>
                     <span className={`block text-xs font-bold truncate ${V2_STRONG}`}>{chw.name}</span>
                     <span className={`block text-[11px] ${V2_MUTED}`}>
-                      {chw.studyHours.toFixed(1)}h study · {chw.activeCourses} active courses
+                      {formatDurationHours(chw.studyHours)} study · {chw.activeCourses} active courses
                     </span>
                     <span className='block text-[11px] text-[#3363AD] dark:text-blue-300'>
                       {[chw.district, chw.sector].filter(Boolean).join(", ")}

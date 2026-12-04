@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   MessageSquare,
@@ -14,6 +14,7 @@ import {
   ChevronRight,
   UserPlus,
   BellOff,
+  Bell,
   Sparkles,
   Shield,
   MapPin,
@@ -43,7 +44,7 @@ import {
   ICommunityPostRaw,
 } from "@/services/community.service";
 import { IDirectMessageRaw } from "@/services/directChat.service";
-import { normalizeMessage, normalizeCommunityPost, stringifyAttachments } from "@/services/messaging.adapter";
+import { normalizeMessage, normalizeCommunityPost, stringifyAttachments, lastMessagePreviewText } from "@/services/messaging.adapter";
 import { getAllUsersNopagination } from "@/services/users.api";
 import {
   useGetConversations,
@@ -51,6 +52,7 @@ import {
   useGetMessages,
   useGetInfiniteMessages,
   useInvalidateConversations,
+  useMuteConversation,
 } from "@/hooks/useConversations";
 import { AudioPlayerProvider } from "@/contexts/AudioPlayerContext";
 import { useUnreadCounts } from "@/hooks/useUnreadCounts";
@@ -69,9 +71,21 @@ import {
   IRawMessagePayload,
 } from "@/hooks/useSocket";
 import toast from "react-hot-toast";
+import { useQueryClient } from "@tanstack/react-query";
+import { isConversationSpaceAdmin } from "@/utils/conversationPermissions";
 
 export const MessagingRedesign: React.FC = () => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const rememberLastMessage = useCallback((conversationId: string, message: IMessage) => {
+    queryClient.setQueryData(["conversations"], (old: IConversation[] | undefined) =>
+      old?.map((conversation) =>
+        conversation.id === conversationId
+          ? { ...conversation, lastMessage: message, updatedAt: message.timestamp || conversation.updatedAt }
+          : conversation,
+      ),
+    );
+  }, [queryClient]);
   const { photoUrl: ownPhotoUrl } = useProfilePhoto();
   const { dialog: confirmDialog } = useConfirmDialog();
 
@@ -142,13 +156,10 @@ export const MessagingRedesign: React.FC = () => {
     ? user.userRoles.map((r: any) => String(typeof r === "string" ? r : r.name || r.role || r).toUpperCase())
     : [];
 
-  const isAdminOrCoordinator = userRolesList.some((role) => {
-    return (
-      role.includes("ADMIN") ||
-      role.includes("COORDINATOR") ||
-      role.includes("CEHO") ||
-      role.includes("MANAGER")
-    );
+  const isSpaceAdmin = isConversationSpaceAdmin({
+    roles: userRolesList,
+    department: (user as { department?: string; industry?: string } | null)?.department,
+    industry: (user as { industry?: string } | null)?.industry,
   });
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -169,6 +180,26 @@ export const MessagingRedesign: React.FC = () => {
   );
   const createConversationMutation = useCreateConversation();
   const { invalidateConversations } = useInvalidateConversations();
+  const muteMutation = useMuteConversation();
+
+  const handleToggleMute = () => {
+    if (!selectedConversation) return;
+    const nextMuted = !selectedConversation.muted;
+    muteMutation.mutate(
+      {
+        conversationId: selectedConversation.id,
+        type: selectedConversation.type,
+        muted: nextMuted,
+      },
+      {
+        onSuccess: () => {
+          setSelectedConversation((prev) => (prev ? { ...prev, muted: nextMuted } : prev));
+          toast.success(nextMuted ? "Notifications muted" : "Notifications unmuted");
+        },
+        onError: () => toast.error("Failed to update mute setting"),
+      },
+    );
+  };
   const { data: unreadCounts } = useUnreadCounts();
   const unreadByConversationId = unreadCounts?.unreadByConversationId || {};
   const { onlineUserIds, requestUserStatus } = useNotificationsContext();
@@ -209,8 +240,15 @@ export const MessagingRedesign: React.FC = () => {
     for (const m of all) {
       if (m?.id) seen.set(m.id, m);
     }
-    setMessages(Array.from(seen.values()));
-  }, [selectedConversation?.id, infiniteMessagesData]);
+    const nextMessages = Array.from(seen.values());
+    setMessages(nextMessages);
+    if (nextMessages.length > 0) {
+      const latest = [...nextMessages].sort(
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+      )[0];
+      rememberLastMessage(selectedConversation.id, latest);
+    }
+  }, [selectedConversation?.id, selectedConversation?.type, infiniteMessagesData, rememberLastMessage]);
 
   // Request online status
   useEffect(() => {
@@ -259,6 +297,7 @@ export const MessagingRedesign: React.FC = () => {
     const unsubscribeNewMessage = onNewMessage(type, (raw) => {
       const message = toIMessage(raw);
       setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
+      rememberLastMessage(conversationId, message);
       
       // Clear typing indicator for message sender
       if (message.senderId) {
@@ -329,7 +368,7 @@ export const MessagingRedesign: React.FC = () => {
       unsubscribeUserTyping();
       unsubscribeMessageRead();
     };
-  }, [selectedConversation?.id, selectedConversation?.type, user?.id]);
+  }, [selectedConversation?.id, selectedConversation?.type, user?.id, rememberLastMessage]);
 
   // Mark unread messages as read
   useEffect(() => {
@@ -374,6 +413,7 @@ export const MessagingRedesign: React.FC = () => {
         });
         const norm = normalizeMessage(raw, selectedConversation.id);
         setMessages((prev) => (prev.some((m) => m.id === norm.id) ? prev : [...prev, norm]));
+        rememberLastMessage(selectedConversation.id, norm);
       } else if (selectedConversation.type === "group") {
         const raw = await sendGroupMessage(selectedConversation.id, {
           content: textToSend,
@@ -381,6 +421,7 @@ export const MessagingRedesign: React.FC = () => {
         });
         const norm = normalizeMessage(raw, selectedConversation.id);
         setMessages((prev) => (prev.some((m) => m.id === norm.id) ? prev : [...prev, norm]));
+        rememberLastMessage(selectedConversation.id, norm);
       } else if (selectedConversation.type === "community") {
         const raw = await createCommunityPost(selectedConversation.id, {
           title: textToSend.slice(0, 50) || "Community Post",
@@ -389,6 +430,7 @@ export const MessagingRedesign: React.FC = () => {
         });
         const norm = normalizeCommunityPost(raw, selectedConversation.id);
         setMessages((prev) => (prev.some((m) => m.id === norm.id) ? prev : [...prev, norm]));
+        rememberLastMessage(selectedConversation.id, norm);
       }
       scrollToBottom();
       invalidateConversations();
@@ -401,8 +443,8 @@ export const MessagingRedesign: React.FC = () => {
   // Open New Chat / Group / Community Modal
   const openNewChatModal = async (defaultTab?: "direct" | "group" | "community") => {
     let targetTab: "direct" | "group" | "community" = "direct";
-    if (defaultTab === "group" && isAdminOrCoordinator) targetTab = "group";
-    else if (defaultTab === "community" && isAdminOrCoordinator) targetTab = "community";
+    if (defaultTab === "group" && isSpaceAdmin) targetTab = "group";
+    else if (defaultTab === "community" && isSpaceAdmin) targetTab = "community";
     setModalTab(targetTab);
     setGroupName("");
     setCommunityName("");
@@ -552,12 +594,13 @@ export const MessagingRedesign: React.FC = () => {
               <p className="text-xs text-slate-500 font-medium">Rwanda Biomedical Centre</p>
             </div>
             
+            {(activeTab === "direct" || isSpaceAdmin) && (
             <button
               onClick={() =>
                 openNewChatModal(
-                  activeTab === "community" && isAdminOrCoordinator
+                  activeTab === "community" && isSpaceAdmin
                     ? "community"
-                    : activeTab === "group" && isAdminOrCoordinator
+                    : activeTab === "group" && isSpaceAdmin
                     ? "group"
                     : "direct"
                 )
@@ -566,13 +609,14 @@ export const MessagingRedesign: React.FC = () => {
             >
               <Plus className="h-4 w-4" />
               <span>
-                {activeTab === "community" && isAdminOrCoordinator
+                {activeTab === "community" && isSpaceAdmin
                   ? "New Community"
-                  : activeTab === "group" && isAdminOrCoordinator
+                  : activeTab === "group" && isSpaceAdmin
                   ? "New Group"
                   : "New Chat"}
               </span>
             </button>
+            )}
           </div>
 
           {/* Search Box */}
@@ -629,24 +673,26 @@ export const MessagingRedesign: React.FC = () => {
             <div className="flex flex-col items-center justify-center h-48 text-center p-6 text-slate-400">
               <MessageSquare className="h-8 w-8 mb-2 stroke-1 text-slate-400" />
               <p className="text-xs font-medium">No conversations found</p>
+              {(activeTab === "direct" || isSpaceAdmin) && (
               <button
                 onClick={() =>
                   openNewChatModal(
-                    activeTab === "community" && isAdminOrCoordinator
+                    activeTab === "community" && isSpaceAdmin
                       ? "community"
-                      : activeTab === "group" && isAdminOrCoordinator
+                      : activeTab === "group" && isSpaceAdmin
                       ? "group"
                       : "direct"
                   )
                 }
                 className="mt-3 text-xs text-primary hover:underline font-semibold"
               >
-                {activeTab === "community" && isAdminOrCoordinator
+                {activeTab === "community" && isSpaceAdmin
                   ? "Create a new community"
-                  : activeTab === "group" && isAdminOrCoordinator
+                  : activeTab === "group" && isSpaceAdmin
                   ? "Create a new group"
                   : "Start a new chat"}
               </button>
+              )}
             </div>
           ) : (
             filteredConversations.map((conv) => {
@@ -656,7 +702,7 @@ export const MessagingRedesign: React.FC = () => {
               const photo = conv.type === "direct" ? otherUser?.photo : conv.photo;
               const online = conv.type === "direct" && isUserOnline(otherUser?.id);
               const unread = getUnreadCount(conv.id);
-              const lastMsgText = conv.lastMessage?.content || "No messages yet";
+              const lastMsgText = lastMessagePreviewText(conv.lastMessage);
 
               return (
                 <div
@@ -670,7 +716,7 @@ export const MessagingRedesign: React.FC = () => {
                 >
                   {/* Avatar & Online status dot */}
                   <div className="relative flex-shrink-0">
-                    <ProfileAvatar photo={photo || undefined} name={name} className="w-10 h-10 border border-slate-200 shadow-2xs" />
+                    <ProfileAvatar photo={photo || undefined} name={name} size="w-14 h-14" className="border border-slate-200 shadow-2xs text-base" />
                     {online && (
                       <span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-white shadow-xs" />
                     )}
@@ -739,7 +785,7 @@ export const MessagingRedesign: React.FC = () => {
                 return (
                   <>
                     <div className="relative flex-shrink-0">
-                      <ProfileAvatar photo={photo || undefined} name={title || "Chat"} className="w-10 h-10 border border-slate-200 shadow-xs" />
+                      <ProfileAvatar photo={photo || undefined} name={title || "Chat"} size="w-12 h-12" className="border border-slate-200 shadow-xs" />
                       {isOnline && <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-500 border-2 border-white" />}
                     </div>
                     <div className="min-w-0">
@@ -1010,8 +1056,18 @@ export const MessagingRedesign: React.FC = () => {
                   <button className="flex-1 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 rounded-xl transition-all flex items-center justify-center gap-1.5">
                     <Phone className="h-3.5 w-3.5 text-primary" /> Call
                   </button>
-                  <button className="flex-1 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 rounded-xl transition-all flex items-center justify-center gap-1.5">
-                    <BellOff className="h-3.5 w-3.5 text-amber-600" /> Mute
+                  <button
+                    type="button"
+                    onClick={handleToggleMute}
+                    disabled={muteMutation.isLoading}
+                    className="flex-1 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 rounded-xl transition-all flex items-center justify-center gap-1.5 disabled:opacity-60"
+                  >
+                    {selectedConversation.muted ? (
+                      <Bell className="h-3.5 w-3.5 text-amber-600" />
+                    ) : (
+                      <BellOff className="h-3.5 w-3.5 text-amber-600" />
+                    )}
+                    {selectedConversation.muted ? "Unmute" : "Mute"}
                   </button>
                 </div>
               </div>
@@ -1182,7 +1238,7 @@ export const MessagingRedesign: React.FC = () => {
             </div>
 
             {/* Role Switcher Tabs (Admins & RBC Coordinators) */}
-            {isAdminOrCoordinator && (
+            {isSpaceAdmin && (
               <div className="flex p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs font-semibold">
                 <button
                   onClick={() => setModalTab("direct")}
@@ -1266,9 +1322,9 @@ export const MessagingRedesign: React.FC = () => {
             {/* TAB 2: CREATE GROUP */}
             {modalTab === "group" && (
               <div className="space-y-3.5">
-                {!isAdminOrCoordinator ? (
+                {!isSpaceAdmin ? (
                   <div className="p-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs">
-                    Group creation is restricted to Admins and RBC Coordinators.
+                    Only RBC and SFH admins can create groups.
                   </div>
                 ) : (
                   <>
@@ -1358,9 +1414,9 @@ export const MessagingRedesign: React.FC = () => {
             {/* TAB 3: CREATE COMMUNITY */}
             {modalTab === "community" && (
               <div className="space-y-3.5">
-                {!isAdminOrCoordinator ? (
+                {!isSpaceAdmin ? (
                   <div className="p-4 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs">
-                    Community creation is restricted to Admins and RBC Coordinators.
+                    Only RBC and SFH admins can create communities.
                   </div>
                 ) : (
                   <>

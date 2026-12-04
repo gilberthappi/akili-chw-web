@@ -10,6 +10,7 @@ import {
   ChartPieIcon,
 } from '@heroicons/react/24/outline';
 import api from '@/services/api';
+import { formatDurationSeconds } from '@/utils/formats/duration';
 import ExcelJS from 'exceljs';
 
 interface UserRoleEntry {
@@ -101,13 +102,7 @@ const ROLE_DISPLAY: Record<string, string> = {
 
 const displayRole = (role: string) => ROLE_DISPLAY[role.toUpperCase()] ?? role;
 
-const formatDuration = (sec: number): string => {
-  if (!sec) return '—';
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  if (m === 0) return `${s}s`;
-  return `${m}m ${s}s`;
-};
+const formatDuration = (sec: number): string => (sec ? formatDurationSeconds(sec) : '—');
 
 const PAGE_SIZE = 15;
 

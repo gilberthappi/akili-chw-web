@@ -225,7 +225,7 @@ export default function DashTop() {
                 <div>
                   <ProfileAvatar
                     name={`${user?.fullNames || "User"}`}
-                    size='w-10 h-6 md:w-8 md:h-8'
+                    size='w-12 h-12'
                     photo={photoUrl || undefined}
                     rounded={true}
                   />

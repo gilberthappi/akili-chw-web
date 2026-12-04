@@ -57,6 +57,8 @@ export interface ICommunityRaw {
   creator?: { id: string; fullNames: string; photo?: string | null };
   members: ICommunityMemberRaw[];
   lastPost?: ICommunityPostRaw | null;
+  lastMessage?: ICommunityPostRaw | null;
+  muted?: boolean;
 }
 
 export interface ICommunityCommentRaw {

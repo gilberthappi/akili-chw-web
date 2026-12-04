@@ -14,6 +14,7 @@ import { IDashboardFilters } from "@/types";
 import { DEFAULT_DASHBOARD_FILTERS } from "@/utils/constants/dashboardFilters";
 import { useInView } from "@/hooks/useInView";
 import { useDashboardSupervisorResponse } from "@/hooks/useDashboardLazyStats";
+import { formatDurationHours } from "@/utils/formats/duration";
 
 interface SupervisorResponseCardProps {
   filters?: IDashboardFilters;
@@ -108,7 +109,7 @@ export const SupervisorResponseCard: React.FC<SupervisorResponseCardProps> = ({
           <div className="bg-gray-50 rounded-lg p-3 text-center">
             <p className="text-xs text-gray-500 mb-1">Avg Response</p>
             <p className="text-xl font-bold text-gray-700">
-              {data.avgResponseHours !== null ? `${data.avgResponseHours}h` : "—"}
+              {data.avgResponseHours !== null ? formatDurationHours(data.avgResponseHours) : "—"}
             </p>
           </div>
         </div>

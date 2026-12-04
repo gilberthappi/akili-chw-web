@@ -20,6 +20,7 @@ export interface IDirectChatRaw {
   lastMessageSender?: "me" | "other" | null;
   isDelivered?: boolean;
   isRead?: boolean;
+  muted?: boolean;
 }
 
 export interface IDirectChatDetailRaw extends Omit<IDirectChatRaw, "user1" | "user2"> {

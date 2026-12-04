@@ -1,4 +1,5 @@
 import api from "./api";
+import { formatDurationMinutes } from "@/utils/formats/duration";
 
 export type AttendanceGranularity = "daily" | "weekly" | "monthly";
 export type LearnerActivityStatus = "active" | "slowing" | "inactive";
@@ -112,12 +113,8 @@ export const getActiveLearnerMap = async (
 ): Promise<{ data: IActiveLearnerPoint[] }> =>
   (await api.get("/attendance/map", { params: filters })).data;
 
-export const formatStudyMinutes = (minutes: number) => {
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest ? `${hours}h ${rest}m` : `${hours}h`;
-};
+export const formatStudyMinutes = (minutes: number) =>
+  formatDurationMinutes(minutes, { minuteStyle: "word" });
 
 export const exportLearnerActiveness = async (params: Omit<LearnerListParams, "page" | "limit">) => {
   const res = await api.get("/attendance/learners/export", { params, responseType: "blob" });

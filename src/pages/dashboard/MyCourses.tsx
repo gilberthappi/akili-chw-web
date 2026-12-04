@@ -28,6 +28,7 @@ import {
   V2_PAGE_TITLE,
   V2_SECTION_TITLE,
 } from "@/components/dashboard/v2/widgets/admin/v2CardStyles";
+import { formatDurationHours } from "@/utils/formats/duration";
 
 const bone = "rounded bg-[#D7E3F0] dark:bg-slate-700";
 
@@ -318,7 +319,7 @@ export const MyCourses: React.FC = () => {
                       {course.courseDuration > 0 && (
                         <span className="flex items-center gap-1 font-medium">
                           <Clock size={11} />
-                          {course.courseDuration.toFixed(1)}h
+                          {formatDurationHours(course.courseDuration)}
                         </span>
                       )}
                     </div>

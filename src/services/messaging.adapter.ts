@@ -77,6 +77,42 @@ export const stringifyAttachments = (
 
 // ==================== MESSAGES ====================
 
+const MEDIA_PREVIEW: Record<string, string> = {
+  image: "Photo",
+  video: "Video",
+  audio: "Voice message",
+  file: "Document",
+};
+
+/** List preview. A file or other attachment often has no text content. */
+export const lastMessagePreviewText = (
+  message?: {
+    content?: string | null;
+    title?: string | null;
+    type?: string | null;
+    attachments?: IAttachment[] | null;
+  } | null,
+  emptyLabel = "No messages yet",
+): string => {
+  if (!message) return emptyLabel;
+  const text = message.content?.trim();
+  if (text && text !== "[Deleted]") return text;
+
+  const attachment = message.attachments?.find((item) => item.type && item.type !== "reply");
+  const kind =
+    attachment?.type ||
+    (message.type && message.type !== "text" && message.type !== "blog" ? message.type : "");
+
+  if (kind === "file") {
+    const name = attachment?.name || attachment?.fileName;
+    return name ? `Document · ${name}` : "Document";
+  }
+  if (kind && MEDIA_PREVIEW[kind]) return MEDIA_PREVIEW[kind];
+  if (message.title?.trim()) return message.title.trim();
+  if (text === "[Deleted]") return text;
+  return emptyLabel;
+};
+
 export const normalizeMessage = (
   raw: IDirectMessageRaw,
   conversationId: string,
@@ -200,6 +236,7 @@ export const normalizeDirectChat = (
     lastMessageId: raw.lastMessageId,
     participants: [participant],
     lastMessage: raw.lastMessage ? normalizeMessage(raw.lastMessage, raw.id) : null,
+    muted: raw.muted,
   };
 };
 
@@ -223,6 +260,7 @@ export const normalizeGroupChat = (raw: IGroupChatRaw): IConversation => ({
     user: p.user as IConversationParticipant["user"],
   })),
   lastMessage: raw.lastMessage ? normalizeMessage(raw.lastMessage, raw.id) : null,
+  muted: raw.muted,
 });
 
 export const normalizeCommunity = (raw: ICommunityRaw): IConversation => ({
@@ -235,13 +273,18 @@ export const normalizeCommunity = (raw: ICommunityRaw): IConversation => ({
   createdAt: raw.createdAt,
   updatedAt: raw.updatedAt,
   lastMessageId: raw.lastPostId,
-  participants: raw.members.map((m) => ({
+  participants: (raw.members || []).map((m) => ({
     conversationId: raw.id,
     userId: m.userId,
     joinedAt: m.joinedAt,
     user: m.user as IConversationParticipant["user"],
   })),
-  lastMessage: raw.lastPost ? normalizeCommunityPost(raw.lastPost, raw.id) : null,
+  lastMessage: raw.lastPost
+    ? normalizeCommunityPost(raw.lastPost, raw.id)
+    : raw.lastMessage
+      ? normalizeCommunityPost(raw.lastMessage as ICommunityPostRaw, raw.id)
+      : null,
+  muted: raw.muted,
 });
 
 export const normalizeConversation = (
