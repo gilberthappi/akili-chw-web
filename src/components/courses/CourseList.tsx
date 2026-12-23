@@ -9,7 +9,7 @@ import { courseKeys } from "@/utils/constants/queryKeys";
 import { useNavigate } from "react-router-dom";
 import {
   Users, Star, Edit, Trash2, BookOpen, Eye,
-  ChevronLeft, ChevronRight, LayoutGrid, List, FileText,
+  ChevronLeft, ChevronRight, LayoutGrid, List, FileText, Sparkles,
 } from "lucide-react";
 import { V2SearchInput } from "@/components/v2/V2Page";
 import {
@@ -270,6 +270,14 @@ const CourseList: FC<ListProps> = ({ filter, onSearchChange }) => {
                           className="w-7 h-7 flex items-center justify-center text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition"
                         >
                           <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => navigate(`/courses/course-studio/${course.id}`)}
+                          title="Open in Course Studio"
+                          aria-label="Open in Course Studio"
+                          className="w-7 h-7 flex items-center justify-center text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => setShowDocsId(course.id)}

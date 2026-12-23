@@ -28,7 +28,7 @@ export const ARTBOARD_PRESETS: Record<StudioAspectRatio, ArtboardDimensions> = {
 };
 
 export const CANVAS_LIMITS = {
-  MIN_ZOOM: 0.1, // 10%
+  MIN_ZOOM: 0.02, // 2%
   MAX_ZOOM: 8.0, // 800%
   ZOOM_STEP: 0.1, // 10% step
   VIEWPORT_PADDING: 48, // 48px padding around artboard

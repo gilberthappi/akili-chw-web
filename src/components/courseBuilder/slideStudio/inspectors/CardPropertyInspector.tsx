@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Canvas as FabricCanvas, IText, Textbox, Path, Group, type FabricObject } from "fabric";
+import { CUSTOM_CANVAS_PROPERTIES } from "../engine/constants";
 import { BentCard, CornerRadii } from "../shapes/BentCard";
 import { regenerateBlobPath } from "../shapes/OrganicBlob";
 import { ColorPickerPopover } from "./ColorPickerPopover";
@@ -123,6 +124,8 @@ export const CardPropertyInspector: React.FC<CardPropertyInspectorProps> = ({
     if (canvas) {
       canvas.on("object:moving", syncTransform);
       canvas.on("object:scaling", syncTransform);
+      canvas.on("object:resizing", syncTransform);
+      canvas.on("text:changed", syncTransform);
       canvas.on("object:rotating", syncTransform);
       canvas.on("object:modified", syncTransform);
     }
@@ -131,6 +134,8 @@ export const CardPropertyInspector: React.FC<CardPropertyInspectorProps> = ({
       if (canvas) {
         canvas.off("object:moving", syncTransform);
         canvas.off("object:scaling", syncTransform);
+        canvas.off("object:resizing", syncTransform);
+        canvas.off("text:changed", syncTransform);
         canvas.off("object:rotating", syncTransform);
         canvas.off("object:modified", syncTransform);
       }
@@ -297,19 +302,31 @@ export const CardPropertyInspector: React.FC<CardPropertyInspectorProps> = ({
 
   const handleWidthChange = (val: number) => {
     const num = Math.max(10, isNaN(val) ? 10 : val);
-    setWidth(num);
-    selectedObject.scaleToWidth(num);
+    if (selectedObject instanceof BentCard || selectedObject instanceof Textbox) {
+      const left = selectedObject.getPositionByOrigin("left", "top");
+      selectedObject.set("width", Math.max(1, num / selectedObject.scaleX - selectedObject.strokeWidth));
+      selectedObject.setPositionByOrigin(left, "left", "top");
+    } else {
+      selectedObject.scaleToWidth(num);
+    }
     selectedObject.setCoords();
     canvas.requestRenderAll();
+    canvas.fire("object:modified", { target: selectedObject });
     onModify();
   };
 
   const handleHeightChange = (val: number) => {
     const num = Math.max(10, isNaN(val) ? 10 : val);
-    setHeight(num);
-    selectedObject.scaleToHeight(num);
+    if (selectedObject instanceof BentCard) {
+      const top = selectedObject.getPositionByOrigin("left", "top");
+      selectedObject.set("height", Math.max(1, num / selectedObject.scaleY - selectedObject.strokeWidth));
+      selectedObject.setPositionByOrigin(top, "left", "top");
+    } else {
+      selectedObject.scaleToHeight(num);
+    }
     selectedObject.setCoords();
     canvas.requestRenderAll();
+    canvas.fire("object:modified", { target: selectedObject });
     onModify();
   };
 
@@ -441,7 +458,7 @@ export const CardPropertyInspector: React.FC<CardPropertyInspectorProps> = ({
   };
 
   const handleDuplicate = () => {
-    selectedObject.clone().then((cloned) => {
+    selectedObject.clone(CUSTOM_CANVAS_PROPERTIES).then((cloned) => {
       cloned.set({
         left: (cloned.left || 0) + 30,
         top: (cloned.top || 0) + 30,
@@ -623,7 +640,7 @@ export const CardPropertyInspector: React.FC<CardPropertyInspectorProps> = ({
       )}
 
       {/* ── Section: Typography Studio (When Text is selected) ──────────── */}
-      {isText && (
+      {selectedObject instanceof IText && (
         <TypographyInspector
           key={
             (selectedObject as unknown as { id?: string }).id ||
@@ -714,6 +731,14 @@ export const CardPropertyInspector: React.FC<CardPropertyInspectorProps> = ({
             </select>
           </div>
         </div>
+      )}
+
+      {!isText && !isSvgAsset && !isConnector && (
+        <LightingInspector
+          canvas={canvas}
+          selectedObject={selectedObject}
+          onModify={onModify}
+        />
       )}
 
       {/* ── Section: Image & Masking (For Cards & All Vector Shapes) ───── */}
@@ -828,14 +853,6 @@ export const CardPropertyInspector: React.FC<CardPropertyInspectorProps> = ({
         </div>
       )}
 
-      {/* ── Section: Lighting Studio & Depth (Shapes only) ───────────────── */}
-      {!isText && !isSvgAsset && !isConnector && (
-        <LightingInspector
-          canvas={canvas}
-          selectedObject={selectedObject}
-          onModify={onModify}
-        />
-      )}
     </aside>
   );
 };

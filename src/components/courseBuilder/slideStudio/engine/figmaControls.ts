@@ -3,6 +3,16 @@ import {
   Control,
   type FabricObject,
 } from "fabric";
+import { BentCard } from "../shapes/BentCard";
+
+const resizeCardCorner = controlsUtils.wrapWithFireEvent(
+  "resizing",
+  controlsUtils.wrapWithFixedAnchor((event, transform, x, y) => {
+    const widthChanged = controlsUtils.changeObjectWidth(event, transform, x, y);
+    const heightChanged = controlsUtils.changeObjectHeight(event, transform, x, y);
+    return widthChanged || heightChanged;
+  })
+);
 
 /**
  * Custom control styling for Fabric.js v7 objects.
@@ -19,15 +29,31 @@ export function applyFigmaControlsStyle(obj: FabricObject) {
   obj.cornerStyle = "circle";
   obj.borderColor = "#3b82f6"; // Blue 500
   obj.borderScaleFactor = 1.5;
-  obj.borderDashArray = undefined;
+  obj.borderDashArray = null;
   obj.padding = 4;
+
+  if (obj instanceof BentCard) {
+    for (const key of ["ml", "mr", "mt", "mb", "tl", "tr", "bl", "br"]) {
+      const control = obj.controls[key];
+      const resize = control.x === 0 ? controlsUtils.changeHeight
+        : control.y === 0 ? controlsUtils.changeWidth
+        : resizeCardCorner;
+      obj.controls[key] = new Control({
+        x: control.x,
+        y: control.y,
+        actionHandler: resize,
+        cursorStyleHandler: controlsUtils.scaleCursorStyleHandler,
+        actionName: "resizing",
+      });
+    }
+  }
 
   // Custom rotation control setup (lollipop above top center)
   const rotationControl = new Control({
     x: 0,
     y: -0.5,
     offsetY: -26,
-    cursorStyler: controlsUtils.rotationStyleHandler,
+    cursorStyleHandler: controlsUtils.rotationStyleHandler,
     actionHandler: controlsUtils.rotationWithSnapping,
     actionName: "rotate",
     render: (ctx, left, top, _styleOverride, fabricObj) => {

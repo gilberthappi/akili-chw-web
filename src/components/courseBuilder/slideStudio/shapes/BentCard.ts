@@ -293,7 +293,11 @@ export class BentCard extends FabricObject {
    * Factory method to deserialize from JSON scene tree.
    */
   static async fromObject(object: Record<string, unknown>): Promise<BentCard> {
-    return new BentCard(object as BentCardProps);
+    const options = object as BentCardProps;
+    if (options.embeddedImage?.url) {
+      await ImageEngine.loadImage(options.embeddedImage.url).catch(() => undefined);
+    }
+    return new BentCard(options);
   }
 }
 

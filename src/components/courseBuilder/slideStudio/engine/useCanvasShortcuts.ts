@@ -1,5 +1,12 @@
 import { useEffect } from "react";
-import { Canvas as FabricCanvas, IText, Textbox } from "fabric";
+import { ActiveSelection, Canvas as FabricCanvas, IText, Point } from "fabric";
+
+const arrowDirections: Record<string, readonly [number, number]> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+};
 
 interface UseCanvasShortcutsProps {
   canvas: FabricCanvas | null;
@@ -36,15 +43,19 @@ export function useCanvasShortcuts({
       if (
         activeEl instanceof HTMLInputElement ||
         activeEl instanceof HTMLTextAreaElement ||
-        (activeEl instanceof HTMLElement && activeEl.isContentEditable)
+        activeEl instanceof HTMLSelectElement ||
+        (activeEl instanceof HTMLElement && (
+          activeEl.isContentEditable ||
+          activeEl.getAttribute("role") === "slider" ||
+          activeEl.getAttribute("role") === "spinbutton"
+        ))
       ) {
         return true;
       }
       if (canvas) {
         const activeObj = canvas.getActiveObject();
         if (
-          (activeObj instanceof IText || activeObj instanceof Textbox) &&
-          (activeObj as unknown as { isEditing?: boolean }).isEditing
+          activeObj instanceof IText && activeObj.isEditing
         ) {
           return true;
         }
@@ -53,8 +64,38 @@ export function useCanvasShortcuts({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (!canvas || e.defaultPrevented || e.isComposing || isTextInputFocused()) return;
+
+      const direction = arrowDirections[e.key];
+      const active = canvas.getActiveObject();
+      if (direction && active && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const targets = active instanceof ActiveSelection ? active.getObjects() : [active];
+        let moved = false;
+        for (const target of targets) {
+          if ((target as { locked?: boolean }).locked) continue;
+          const dx = target.lockMovementX ? 0 : direction[0] * step;
+          const dy = target.lockMovementY ? 0 : direction[1] * step;
+          if (!dx && !dy) continue;
+          target.setXY(target.getXY().add(new Point(dx, dy)));
+          target.setCoords();
+          moved = true;
+        }
+        if (moved) {
+          if (active instanceof ActiveSelection) active.triggerLayout();
+          canvas.requestRenderAll();
+          canvas.fire("object:modified", { target: active });
+        }
+        return;
+      }
+
       // Spacebar for hand / pan tool
-      if (e.code === "Space" && !e.repeat && !isTextInputFocused()) {
+      if (
+        e.code === "Space" &&
+        !e.repeat &&
+        !(e.target instanceof Element && e.target.closest("button, a"))
+      ) {
         e.preventDefault();
         isSpacePressedRef.current = true;
         setIsPanningMode(true);
@@ -128,10 +169,7 @@ export function useCanvasShortcuts({
       }
 
       // Delete / Backspace for removing active object
-      if (
-        (e.key === "Delete" || e.key === "Backspace") &&
-        !isTextInputFocused()
-      ) {
+      if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         onDeleteSelected();
       }

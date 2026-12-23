@@ -51,6 +51,7 @@ export const LightingInspector: React.FC<LightingInspectorProps> = ({
   const updateStateAndApply = (newState: LightingState) => {
     setLighting(newState);
     LightingEngine.applyLightingToObject(selectedObject, newState, canvas);
+    canvas?.fire("object:modified", { target: selectedObject });
     onModify();
   };
 
@@ -58,6 +59,7 @@ export const LightingInspector: React.FC<LightingInspectorProps> = ({
   const handleSelectPreset = (presetId: string) => {
     const updated = LightingEngine.applyPreset(presetId, selectedObject, canvas);
     setLighting(updated);
+    canvas?.fire("object:modified", { target: selectedObject });
     onModify();
   };
 
@@ -174,11 +176,16 @@ export const LightingInspector: React.FC<LightingInspectorProps> = ({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider">
           <Sun className="w-4 h-4 text-amber-500" />
-          <span>Lighting & Depth</span>
+          <span>Shadow & Lighting</span>
         </div>
-        <span className="text-[10px] font-mono text-slate-400 capitalize">
-          {lighting.presetId || "Custom"}
-        </span>
+        <button
+          type="button"
+          onClick={() => handleSelectPreset("flat")}
+          disabled={!lighting.layers.some((layer) => layer.enabled)}
+          className="text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-40"
+        >
+          Remove shadow
+        </button>
       </div>
 
       {/* ── 1-Click Pro Elevation Presets ───────────────────────────────── */}

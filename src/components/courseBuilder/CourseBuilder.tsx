@@ -25,6 +25,7 @@ import SlideCard from "@/components/courseBuilder/SlideCard";
 import SlideViewerModal from "@/components/courseBuilder/SlideViewerModal";
 import QuestionBankPanel from "@/components/courseBuilder/QuestionBankPanel";
 import CreateCourseModal from "@/components/courseBuilder/CreateCourseModal";
+import { createCourseContentId } from "./createCourseContentId";
 import { uploadSlideFile } from "@/services/course.service";
 import {
   CourseBuilderData,
@@ -154,7 +155,7 @@ export default function CourseBuilder({
       ? courseData.sections
       : [
           {
-            id: `section-${Date.now()}`,
+            id: createCourseContentId(),
             title: "Section 1",
             description: "First section",
             order: 1,
@@ -225,6 +226,7 @@ export default function CourseBuilder({
   const onAutoSaveRef = useRef(onAutoSave);
   const courseDataRef = useRef(courseData);
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingAutoSave = useRef<Promise<CourseBuilderData | void> | null>(null);
   const isFirstRender = useRef(true);
   // Prevents the sections-state update (testId injection) from triggering a redundant auto-save
   const skipNextAutoSave = useRef(false);
@@ -264,6 +266,7 @@ export default function CourseBuilder({
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     setAutoSaveStatus("saving");
     autoSaveTimer.current = setTimeout(async () => {
+      autoSaveTimer.current = null;
       const updated: CourseBuilderData = {
         ...courseDataRef.current,
         title: localCourseTitle,
@@ -277,8 +280,12 @@ export default function CourseBuilder({
         finalExam,
         updatedAt: new Date().toISOString(),
       };
+      const save = (pendingAutoSave.current ?? Promise.resolve())
+        .catch(() => undefined)
+        .then(() => onAutoSaveRef.current(updated));
+      pendingAutoSave.current = save;
       try {
-        const freshData = await onAutoSaveRef.current(updated);
+        const freshData = await save;
         setAutoSaveStatus("saved");
         setTimeout(() => setAutoSaveStatus("idle"), 3000);
         // Populate testIds from fresh API data and inject back into sections state
@@ -313,6 +320,8 @@ export default function CourseBuilder({
         }
       } catch {
         setAutoSaveStatus("error");
+      } finally {
+        if (pendingAutoSave.current === save) pendingAutoSave.current = null;
       }
     }, 1500);
     return () => {
@@ -327,7 +336,7 @@ export default function CourseBuilder({
   // ── Sections ──────────────────────────────────────────────────────────────────
   const addSection = () => {
     const newSection: CourseSection = {
-      id: `section-${Date.now()}`,
+      id: createCourseContentId(),
       title: `Section ${sections.length + 1}`,
       description: "",
       order: sections.length + 1,
@@ -378,7 +387,7 @@ export default function CourseBuilder({
     if (!targetSection) return;
 
     const newChapter: CourseChapter = {
-      id: `chapter-${Date.now()}`,
+      id: createCourseContentId(),
       title: `Chapter ${targetSection.chapters.length + 1}`,
       description: "",
       order: targetSection.chapters.length + 1,
@@ -534,7 +543,7 @@ export default function CourseBuilder({
 
     const duplicatedSlide: CourseSlide = {
       ...slideToClone,
-      id: `slide-${Date.now()}`,
+      id: createCourseContentId(),
       title: `${slideToClone.title} (Copy)`,
       order: Math.max(...selectedChapter.slides.map((s) => s.order)) + 1,
     };
@@ -844,7 +853,13 @@ export default function CourseBuilder({
       updatedAt: new Date().toISOString(),
     };
     setIsPublishing(true);
+    if (autoSaveTimer.current) {
+      clearTimeout(autoSaveTimer.current);
+      autoSaveTimer.current = null;
+      setAutoSaveStatus("idle");
+    }
     try {
+      await pendingAutoSave.current?.catch(() => undefined);
       const freshData = await onPublish(updated);
       if (freshData) applyCourseMeta(freshData);
     } finally {

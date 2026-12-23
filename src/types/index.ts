@@ -811,6 +811,7 @@ export interface ISlide {
   description: string;
   slideNumber: number;
   file: string;
+  canvasJson?: Record<string, unknown> | null;
   audioUrl?: string | null;
   isPublished: boolean;
   createdAt: string;

@@ -3,7 +3,7 @@ import { Canvas as FabricCanvas } from "fabric";
 import { CANVAS_LIMITS, CUSTOM_CANVAS_PROPERTIES } from "./constants";
 import { applyFigmaControlsStyle } from "./figmaControls";
 
-export function useCanvasHistory() {
+export function useCanvasHistory(onCanvasChange?: () => void) {
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
 
@@ -25,8 +25,10 @@ export function useCanvasHistory() {
   const saveSnapshot = useCallback(
     (canvas: FabricCanvas | null, immediate = false) => {
       if (!canvas || historyLock.current) return;
+      onCanvasChange?.();
 
       const performSave = () => {
+        debounceTimerRef.current = null;
         try {
           const jsonString = JSON.stringify(
             canvas.toObject(CUSTOM_CANVAS_PROPERTIES)
@@ -74,7 +76,7 @@ export function useCanvasHistory() {
         );
       }
     },
-    [updateState]
+    [onCanvasChange, updateState]
   );
 
   /**
@@ -104,22 +106,24 @@ export function useCanvasHistory() {
         canvas.requestRenderAll();
         historyIdxRef.current = index;
         updateState();
+        onCanvasChange?.();
       } catch (err) {
         console.error("[SlideStudio] Failed to restore history snapshot:", err);
       } finally {
         historyLock.current = false;
       }
     },
-    [updateState]
+    [onCanvasChange, updateState]
   );
 
   const undo = useCallback(
     (canvas: FabricCanvas | null) => {
+      if (debounceTimerRef.current) saveSnapshot(canvas, true);
       if (historyIdxRef.current > 0) {
         applySnapshot(canvas, historyIdxRef.current - 1);
       }
     },
-    [applySnapshot]
+    [applySnapshot, saveSnapshot]
   );
 
   const redo = useCallback(
@@ -133,6 +137,10 @@ export function useCanvasHistory() {
 
   const initHistory = useCallback((canvas: FabricCanvas | null) => {
     if (!canvas) return;
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
     try {
       const initialJson = JSON.stringify(
         canvas.toObject(CUSTOM_CANVAS_PROPERTIES)

@@ -225,7 +225,7 @@ export const StudioToolDock: React.FC<StudioToolDockProps> = ({
       />
 
       {/* ── 1. Clean Slim Left Navigation Rail (72px) ───────────────────────── */}
-      <div className="w-[72px] bg-white border-r border-slate-200 flex flex-col items-center py-3 space-y-2 shrink-0 z-30 shadow-2xs">
+      <div className="w-[72px] bg-white border-r border-slate-200 flex flex-col items-center py-3 space-y-2 shrink-0 z-30 overflow-y-auto [&>button]:shrink-0 shadow-2xs">
         {/* Templates Tab */}
         <button
           type="button"
@@ -304,7 +304,7 @@ export const StudioToolDock: React.FC<StudioToolDockProps> = ({
 
       {/* ── 2. Expandable Content Drawer (Only open when clicked) ─────────── */}
       {isDrawerOpen && activeTab && (
-        <div className="w-[310px] bg-white border-r border-slate-200 flex flex-col h-full overflow-hidden shadow-xs relative">
+        <div className="absolute inset-y-0 left-full z-30 flex h-full w-[min(310px,calc(100vw-72px))] flex-col overflow-hidden border-r border-slate-200 bg-white shadow-xs xl:relative xl:left-auto xl:w-[310px]">
           {/* Drawer Header */}
           <div className="px-3.5 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
             <span className="text-xs font-bold text-slate-800 tracking-wide uppercase">

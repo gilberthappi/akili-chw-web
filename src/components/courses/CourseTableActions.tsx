@@ -1,5 +1,5 @@
 import { ICourse } from "@/types";
-import { TrashIcon, PencilIcon, EyeIcon } from "@heroicons/react/24/outline";
+import { TrashIcon, PencilIcon, EyeIcon, SparklesIcon } from "@heroicons/react/24/outline";
 import { FC, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ConfirmDelete from "@/components/common/ConfirmDelete";
@@ -46,6 +46,14 @@ const CourseTableActions: FC<ICourseTableActionsProps> = ({ item }) => {
           >
             <PencilIcon className='w-4 text-green' /> Edit
           </div>
+
+          <button
+            type="button"
+            className="flex w-full gap-2 px-2 py-1 text-left hover:bg-gray-100"
+            onClick={() => navigate(`/courses/course-studio/${item.id}`)}
+          >
+            <SparklesIcon className="w-4 text-indigo-600" /> Open in Course Studio
+          </button>
 
           <div
             className='flex gap-2 py-1 px-2 hover:bg-gray-100 cursor-pointer'

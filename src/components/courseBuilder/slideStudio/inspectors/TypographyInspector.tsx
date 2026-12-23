@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Canvas as FabricCanvas, FabricObject } from "fabric";
+import { Canvas as FabricCanvas } from "fabric";
 import {
   Type,
   Bold,
@@ -24,16 +24,17 @@ import {
 } from "../typography/types";
 import { TypographyEngine } from "../typography/TypographyEngine";
 import { ColorPickerPopover } from "./ColorPickerPopover";
+import { getTextLink, type LinkedText } from "../typography/textLinks";
 
 interface TypographyInspectorProps {
-  textObj: FabricObject;
+  textObj: LinkedText;
   canvas: FabricCanvas | null;
   onModify: () => void;
 }
 
 export const TypographyInspector: React.FC<TypographyInspectorProps> = ({
   textObj,
-  canvas: _canvas,
+  canvas,
   onModify,
 }) => {
   const [typography, setTypography] = useState<TextTypographyState>(() =>
@@ -42,13 +43,33 @@ export const TypographyInspector: React.FC<TypographyInspectorProps> = ({
 
   const [activeCategory, setActiveCategory] = useState<FontCategory>("all");
   const [fontLoading, setFontLoading] = useState(false);
+  const [linkInput, setLinkInput] = useState(textObj.studioLink ?? "");
+  const [linkError, setLinkError] = useState(false);
+  const [activeLink, setActiveLink] = useState(() => getTextLink(textObj.studioLink));
 
   // Sync state whenever selected text object changes
   useEffect(() => {
     if (textObj) {
       setTypography(TypographyEngine.getTypographyState(textObj));
+      setLinkInput(textObj.studioLink ?? "");
+      setLinkError(false);
+      setActiveLink(getTextLink(textObj.studioLink));
     }
   }, [textObj]);
+
+  const saveLink = (value: string) => {
+    const link = getTextLink(value);
+    if (value.trim() && !link) {
+      setLinkError(true);
+      return;
+    }
+    textObj.set("studioLink", link);
+    setLinkInput(link ?? "");
+    setActiveLink(link);
+    setLinkError(false);
+    canvas?.fire("object:modified", { target: textObj });
+    onModify();
+  };
 
   // Synchronize update helper
   const updateTypography = useCallback(
@@ -201,6 +222,43 @@ export const TypographyInspector: React.FC<TypographyInspectorProps> = ({
           </span>
         )}
       </div>
+
+      <form
+        className="space-y-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          saveLink(linkInput);
+        }}
+      >
+        <label className="block text-xs font-semibold text-slate-700">
+          Text link
+          <input
+            type="text"
+            inputMode="url"
+            placeholder="https://example.com"
+            value={linkInput}
+            onChange={(event) => {
+              setLinkInput(event.target.value);
+              setLinkError(false);
+            }}
+            aria-invalid={linkError}
+            className="mt-1 w-full rounded-md border border-slate-200 px-2 py-1.5 font-normal"
+          />
+        </label>
+        {linkError && <p role="alert" className="text-xs text-red-700">Enter a full HTTP or HTTPS URL.</p>}
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <button type="submit" className="font-semibold text-blue-700">Apply link</button>
+          {activeLink && (
+            <>
+              <a href={activeLink} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">
+                Open link
+              </a>
+              <button type="button" onClick={() => saveLink("")} className="text-slate-600">Remove</button>
+            </>
+          )}
+        </div>
+        {activeLink && <p className="text-xs text-slate-500">Ctrl-click or ⌘-click the text on the canvas to open it.</p>}
+      </form>
 
       {/* ── 1. Curated Google Font Picker ───────────────────────────────── */}
       <div className="space-y-2">

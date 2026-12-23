@@ -151,14 +151,14 @@ function getSlideNumberForSave(
   return base >= activityAt ? base + 1 : base;
 }
 
-function buildApiPayload(data: CourseBuilderData): Record<string, unknown> {
+function buildApiPayload(data: CourseBuilderData, publish?: true): Record<string, unknown> {
   return {
     title: data.title,
     shortName: data.shortName?.trim() || null,
     level: data.level ?? "BEGINNER",
     coverIcon: data.coverIcon,
     description: data.description,
-    isPublished: data.isPublished,
+    isPublished: publish,
     courseIntro: {
       title: data.title,
       summary: data.description,
@@ -166,10 +166,12 @@ function buildApiPayload(data: CourseBuilderData): Record<string, unknown> {
       thumbnail: data.coverIcon,
     },
     sections: data.sections.map((_section, _si) => ({
+      id: _section.id,
       title: _section.title,
       description: _section.description,
       sectionNumber: _si + 1,
       chapters: _section.chapters.map((chapter, ci) => ({
+        id: chapter.id,
         title: chapter.title,
         description: chapter.description,
         chapterNumber: ci + 1,
@@ -180,6 +182,7 @@ function buildApiPayload(data: CourseBuilderData): Record<string, unknown> {
         slides: chapter.slides
           .sort((a, b) => a.order - b.order)
           .map((slide, sli) => ({
+            id: slide.id,
             note: slide.title,
             slideNumber: getSlideNumberForSave(
               sli,
@@ -248,7 +251,9 @@ export default function NewCoursesBuilder() {
 
   // Resolve courseId from either flow (edit or create)
   const courseId =
-    locationState?.editCourseId ?? locationState?.createdCourse?.id ?? null;
+    locationState?.editCourseId ??
+    locationState?.createdCourse?.id ??
+    new URLSearchParams(location.search).get("courseId");
 
   const detailQueryKey = [...courseKeys.all, "detail", courseId];
 
@@ -314,7 +319,7 @@ export default function NewCoursesBuilder() {
     updatedCourse: CourseBuilderData,
   ): Promise<CourseBuilderData | void> => {
     try {
-      const payload = buildApiPayload({ ...updatedCourse, isPublished: true });
+      const payload = buildApiPayload(updatedCourse, true);
       await updateCourse(updatedCourse.id, payload);
       await queryClient.invalidateQueries({ queryKey: detailQueryKey });
       await queryClient.invalidateQueries({ queryKey: courseKeys.all });

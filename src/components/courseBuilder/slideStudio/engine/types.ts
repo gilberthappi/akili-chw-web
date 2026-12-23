@@ -13,7 +13,7 @@ export interface ArtboardDimensions {
 }
 
 export interface StudioViewportState {
-  zoom: number; // 0.1 to 8.0 (10% to 800%)
+  zoom: number; // 2% to 800%
   panX: number;
   panY: number;
   isPanning: boolean;
@@ -70,7 +70,7 @@ export interface SlideStudioCanvasRef {
   togglePenTool: () => void;
   isPenActive: boolean;
   getCanvasJson: () => Record<string, unknown>;
-  loadCanvasJson: (json: Record<string, unknown>) => Promise<void>;
+  loadCanvasJson: (json: Record<string, unknown>, signal?: AbortSignal) => Promise<void>;
   groupSelected: () => void;
   ungroupSelected: () => void;
   clearCanvas: () => void;

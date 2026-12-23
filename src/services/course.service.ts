@@ -76,6 +76,36 @@ export const updateCourse = async (
   })).data;
 };
 
+export interface CourseStudioSlideInput {
+  id: string;
+  title: string;
+  design?: { canvasJson: Record<string, unknown>; file: string };
+}
+
+interface CourseStudioDraftInput {
+  createIfMissing: boolean;
+  title: string;
+  shortName: string;
+  description: string;
+  coverIcon: string;
+  sections: Array<{
+    id: string;
+    title: string;
+    chapters: Array<{ id: string; title: string; slides?: CourseStudioSlideInput[] }>;
+  }>;
+}
+
+export const saveCourseStudio = async (
+  id: string,
+  data: CourseStudioDraftInput,
+): Promise<IResponse<{ id: string; isPublished: boolean }>> =>
+  (await api.put(`/courses/studio/${id}`, data)).data;
+
+export const publishCourseStudio = async (
+  id: string,
+): Promise<IResponse<{ id: string; isPublished: boolean }>> =>
+  (await api.post(`/courses/studio/${id}/publish`)).data;
+
 export const notifyCourseUsers = async (
   courseId: string,
   roles?: Array<'TRAINEE' | 'TESTER' | 'CEHO' | 'TRAINER' | 'STAFF' | 'ADMIN'>,

@@ -527,15 +527,7 @@ const RoutesProvider = () => {
 
     // ── Course Studio (full-screen course canvas) ──────────────────
     {
-      path: "/courses/course-studio",
-      element: (
-        <ProtectedRoute allowedRoles={[...COURSE_MGMT_ROLES]}>
-          <SlideDesignStudio />
-        </ProtectedRoute>
-      ),
-    },
-    {
-      path: "/courses/course-studio/:courseId",
+      path: "/courses/course-studio/:courseId?",
       element: (
         <ProtectedRoute allowedRoles={[...COURSE_MGMT_ROLES]}>
           <SlideDesignStudio />

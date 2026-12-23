@@ -8,15 +8,17 @@ import {
 } from "react";
 import {
   Canvas as FabricCanvas,
+  Group,
   IText,
   Shadow,
+  Textbox,
   type FabricObject,
 } from "fabric";
 import {
   SlideStudioCanvasRef,
   StudioAspectRatio,
 } from "./engine/types";
-import { DEFAULT_CANVAS_BG, CUSTOM_CANVAS_PROPERTIES } from "./engine/constants";
+import { ARTBOARD_PRESETS, CUSTOM_CANVAS_PROPERTIES } from "./engine/constants";
 import { useCanvasViewport } from "./engine/useCanvasViewport";
 import { useCanvasHistory } from "./engine/useCanvasHistory";
 import { useCanvasShortcuts } from "./engine/useCanvasShortcuts";
@@ -36,7 +38,9 @@ import {
   DEFAULT_IMAGE_FILTERS,
 } from "./media/types";
 import { ImageEngine } from "./media/ImageEngine";
+import { renderSlidePng } from "./media/renderSlidePng";
 import { TypographyEngine } from "./typography/TypographyEngine";
+import { getTextLink, type LinkedText } from "./typography/textLinks";
 import { SvgAssetEngine } from "./assets/SvgAssetEngine";
 import { createConnectorLine } from "./shapes/ConnectorLine";
 import { useVectorPenTool } from "./engine/useVectorPenTool";
@@ -52,6 +56,30 @@ interface SlideStudioCanvasProps {
   background?: ArtboardBackgroundState;
   onViewportChange?: (zoom: number, ratio: StudioAspectRatio) => void;
   onSelectionChange?: (activeObject: FabricObject | null) => void;
+  onCanvasChange?: () => void;
+  onHistoryChange?: (canUndo: boolean, canRedo: boolean) => void;
+}
+
+function restoreParagraphText(node: Record<string, unknown>, artboardWidth: number): Record<string, unknown> {
+  if (Array.isArray(node.objects)) {
+    return {
+      ...node,
+      objects: node.objects.map((object) => restoreParagraphText(object, artboardWidth)),
+    };
+  }
+  if (
+    (node.type === "IText" || node.type === "i-text") &&
+    !node.path &&
+    typeof node.width === "number"
+  ) {
+    const scaleX = typeof node.scaleX === "number" ? Math.abs(node.scaleX) || 1 : 1;
+    return {
+      ...node,
+      type: Textbox.type,
+      width: Math.min(Math.ceil(node.width), artboardWidth / scaleX),
+    };
+  }
+  return node;
 }
 
 export const SlideStudioCanvas = forwardRef<
@@ -66,6 +94,8 @@ export const SlideStudioCanvas = forwardRef<
       background,
       onViewportChange,
       onSelectionChange,
+      onHistoryChange,
+      onCanvasChange,
     },
     ref
   ) => {
@@ -76,7 +106,10 @@ export const SlideStudioCanvas = forwardRef<
 
     // Viewport and history engines
     const viewport = useCanvasViewport(propRatio || initialRatio);
-    const history = useCanvasHistory();
+    const history = useCanvasHistory(onCanvasChange);
+    useEffect(() => {
+      onHistoryChange?.(history.canUndo, history.canRedo);
+    }, [onHistoryChange, history.canUndo, history.canRedo]);
 
     // Panning state refs
     const isSpacePressedRef = useRef<boolean>(false);
@@ -174,10 +207,19 @@ export const SlideStudioCanvas = forwardRef<
         if (!fabricRef.current) return {};
         return fabricRef.current.toObject(CUSTOM_CANVAS_PROPERTIES);
       },
-      loadCanvasJson: async (json: Record<string, unknown>) => {
+      loadCanvasJson: async (json, signal) => {
         const canvas = fabricRef.current;
         if (!canvas) return;
-        await canvas.loadFromJSON(json);
+        canvas.discardActiveObject();
+        try {
+          await canvas.loadFromJSON(
+            restoreParagraphText(json, ARTBOARD_PRESETS[viewport.ratioRef.current].width),
+            undefined,
+            { signal },
+          );
+        } finally {
+          canvas.renderOnAddRemove = true;
+        }
         canvas.getObjects().forEach(applyFigmaControlsStyle);
         canvas.requestRenderAll();
         history.initHistory(canvas);
@@ -201,7 +243,7 @@ export const SlideStudioCanvas = forwardRef<
         const objects = [...canvas.getObjects()];
         objects.forEach((obj) => canvas.remove(obj));
         canvas.requestRenderAll();
-        history.saveSnapshot(canvas, true);
+        history.initHistory(canvas);
       },
       previewElementAnimation: (target: FabricObject, config: ElementAnimationConfig) => {
         if (!fabricRef.current) return;
@@ -215,97 +257,11 @@ export const SlideStudioCanvas = forwardRef<
         if (!fabricRef.current) return;
         AnimationEngine.stopAll(fabricRef.current);
       },
-      exportHighResBlob: async (multiplier = 2): Promise<Blob> => {
+      exportHighResBlob: (multiplier = 2) => {
         const canvas = fabricRef.current;
-        if (!canvas) throw new Error("Canvas is not ready");
+        if (!canvas) return Promise.reject(new Error("Canvas is not ready"));
 
-        const w = viewport.artboard.width * multiplier;
-        const h = viewport.artboard.height * multiplier;
-
-        // Create offscreen canvas to composite slide background + fabric objects
-        const offscreen = document.createElement("canvas");
-        offscreen.width = w;
-        offscreen.height = h;
-        const ctx = offscreen.getContext("2d");
-        if (!ctx) throw new Error("Offscreen 2D context creation failed");
-
-        // 1. Draw Slide Background
-        const currentBg = background || DEFAULT_ARTBOARD_BG;
-        if (currentBg.type === "image" && currentBg.imageUrl) {
-          try {
-            const bgImg = await ImageEngine.loadImage(currentBg.imageUrl);
-            const { dx, dy, dw, dh } = ImageEngine.computeInFrameRect(
-              w,
-              h,
-              bgImg.naturalWidth,
-              bgImg.naturalHeight,
-              currentBg.imageMode || "cover",
-              1,
-              0,
-              0
-            );
-            ctx.save();
-            if (currentBg.blur && currentBg.blur > 0) {
-              ctx.filter = `blur(${currentBg.blur * multiplier}px)`;
-            }
-            ctx.drawImage(bgImg, dx + w / 2, dy + h / 2, dw, dh);
-            ctx.restore();
-
-            if (currentBg.overlayOpacity && currentBg.overlayOpacity > 0) {
-              ctx.fillStyle = currentBg.overlayColor || "#0f172a";
-              ctx.globalAlpha = currentBg.overlayOpacity;
-              ctx.fillRect(0, 0, w, h);
-              ctx.globalAlpha = 1;
-            }
-          } catch {
-            ctx.fillStyle = currentBg.color || "#0f172a";
-            ctx.fillRect(0, 0, w, h);
-          }
-        } else if (currentBg.type === "gradient" && currentBg.gradient) {
-          const g = currentBg.gradient;
-          const rad = (g.angle * Math.PI) / 180;
-          const x2 = w * Math.cos(rad);
-          const y2 = h * Math.sin(rad);
-          const grad = ctx.createLinearGradient(0, 0, Math.abs(x2), Math.abs(y2));
-          g.stops.forEach((s) => grad.addColorStop(s.offset, s.color));
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, w, h);
-        } else {
-          ctx.fillStyle = currentBg.color || "#ffffff";
-          ctx.fillRect(0, 0, w, h);
-        }
-
-        // 2. Render Fabric objects on top
-        const currentVpt = canvas.viewportTransform
-          ? [...canvas.viewportTransform]
-          : [1, 0, 0, 1, 0, 0];
-
-        canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
-
-        const dataUrl = canvas.toDataURL({
-          format: "png",
-          multiplier,
-          width: viewport.artboard.width,
-          height: viewport.artboard.height,
-          left: 0,
-          top: 0,
-        });
-
-        // Restore user viewport transform
-        canvas.setViewportTransform(
-          currentVpt as [number, number, number, number, number, number]
-        );
-        canvas.requestRenderAll();
-
-        const objectsImg = await ImageEngine.loadImage(dataUrl);
-        ctx.drawImage(objectsImg, 0, 0, w, h);
-
-        return new Promise<Blob>((resolve, reject) => {
-          offscreen.toBlob((blob) => {
-            if (blob) resolve(blob);
-            else reject(new Error("Failed to export high-res PNG"));
-          }, "image/png");
-        });
+        return renderSlidePng(canvas, viewport.artboard, background || DEFAULT_ARTBOARD_BG, multiplier);
       },
     }));
 
@@ -368,7 +324,7 @@ export const SlideStudioCanvas = forwardRef<
         if (!canvas) return;
         const active = canvas.getActiveObject();
         if (!active) return;
-        active.clone().then((cloned: FabricObject) => {
+        active.clone(CUSTOM_CANVAS_PROPERTIES).then((cloned: FabricObject) => {
           cloned.set({
             left: (cloned.left || 0) + 30,
             top: (cloned.top || 0) + 30,
@@ -444,6 +400,7 @@ export const SlideStudioCanvas = forwardRef<
         history.saveSnapshot(canvas);
       });
       canvas.on("object:modified", () => history.saveSnapshot(canvas));
+      canvas.on("text:changed", () => history.saveSnapshot(canvas));
       canvas.on("object:removed", () => history.saveSnapshot(canvas));
 
       // ── Native Fabric Panning Listeners ─────────────────────────────────
@@ -487,6 +444,18 @@ export const SlideStudioCanvas = forwardRef<
       };
 
       canvas.on("mouse:up", handleGlobalMouseUp);
+      canvas.on("mouse:up", ({ e, isClick, target, scenePoint }) => {
+        if (!isClick || !(e instanceof MouseEvent) || e.button !== 0 || !(e.ctrlKey || e.metaKey)) return;
+        while (target instanceof Group) {
+          target = target.getObjects().reverse().find((child) =>
+            child.visible && child.evented && child.containsPoint(scenePoint)
+          );
+        }
+        if (target instanceof IText && !target.isEditing) {
+          const link = getTextLink((target as LinkedText).studioLink);
+          if (link) window.open(link, "_blank", "noopener,noreferrer");
+        }
+      });
       window.addEventListener("mouseup", handleGlobalMouseUp);
 
       // ── Native Fabric Mouse Wheel Zoom ──────────────────────────────────
@@ -521,10 +490,25 @@ export const SlideStudioCanvas = forwardRef<
       // Resize Observer for responsive viewport auto-adjust
       const resizeObserver = new ResizeObserver((entries) => {
         for (const entry of entries) {
-          const { width, height } = entry.contentRect;
-          if (width > 0 && height > 0) {
-            canvas.setDimensions({ width, height });
-            canvas.requestRenderAll();
+          const width = Math.round(entry.contentRect.width);
+          const height = Math.round(entry.contentRect.height);
+          const previousWidth = canvas.getWidth();
+          const previousHeight = canvas.getHeight();
+          if (width <= 0 || height <= 0 || (width === previousWidth && height === previousHeight)) continue;
+
+          const { current: zoom } = viewport.zoomRef;
+          const { current: pan } = viewport.panRef;
+          const previousFit = viewport.calculateFitMatrix(previousWidth, previousHeight);
+          canvas.setDimensions({ width, height });
+
+          if (zoom === previousFit.scale && pan.x === previousFit.panX && pan.y === previousFit.panY) {
+            const fit = viewport.calculateFitMatrix(width, height);
+            viewport.setViewport(canvas, fit.scale, { x: fit.panX, y: fit.panY });
+          } else {
+            viewport.setViewport(canvas, zoom, {
+              x: pan.x + (width - previousWidth) / 2,
+              y: pan.y + (height - previousHeight) / 2,
+            });
           }
         }
       });
@@ -547,8 +531,10 @@ export const SlideStudioCanvas = forwardRef<
 
       const artboard = viewport.artboard;
       const card = new BentCard({
-        left: artboard.width / 2 - 240,
-        top: artboard.height / 2 - 140,
+        left: artboard.width / 2,
+        top: artboard.height / 2,
+        originX: "center",
+        originY: "center",
         width: 480,
         height: 280,
         fill,
@@ -574,8 +560,10 @@ export const SlideStudioCanvas = forwardRef<
 
         const artboard = viewport.artboard;
         const card = new BentCard({
-          left: artboard.width / 2 - 260,
-          top: artboard.height / 2 - 160,
+          left: artboard.width / 2,
+          top: artboard.height / 2,
+          originX: "center",
+          originY: "center",
           width: 520,
           height: 320,
           fill: "#0f172a",
@@ -612,9 +600,12 @@ export const SlideStudioCanvas = forwardRef<
       if (!canvas) return;
 
       const artboard = viewport.artboard;
-      const text = new IText(content, {
-        left: artboard.width / 2 - 200,
-        top: artboard.height / 2 - 30,
+      const text = new Textbox(content, {
+        width: Math.min(640, artboard.width * 0.65),
+        left: artboard.width / 2,
+        top: artboard.height * 0.45,
+        originX: "center",
+        originY: "top",
         fontSize,
         fontFamily: "Arial",
         fontWeight: fontSize > 24 ? "bold" : "normal",
@@ -914,7 +905,7 @@ export const SlideStudioCanvas = forwardRef<
       >
         {/* Visual Artboard Elevated Canvas Background */}
         <div
-          className="absolute pointer-events-none transition-all duration-75 overflow-hidden"
+          className="absolute pointer-events-none overflow-hidden"
           style={{
             left: artboardScreenLeft,
             top: artboardScreenTop,
@@ -978,7 +969,7 @@ export const SlideStudioCanvas = forwardRef<
           <span>{Math.round(viewport.zoom * 100)}% Zoom</span>
           <span className="text-gray-300">|</span>
           <span className="text-gray-400">
-            Hold Space to Pan • Scroll to Zoom • Ctrl+Z / Ctrl+Y
+            Space to pan • Scroll to zoom • Arrow keys to move
           </span>
         </div>
       </div>

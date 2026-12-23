@@ -1,4 +1,4 @@
-import { Shadow, FabricObject, Canvas as FabricCanvas } from "fabric";
+import { Color, Shadow, FabricObject, Canvas as FabricCanvas } from "fabric";
 import {
   LightingState,
   ShadowLayer,
@@ -29,11 +29,11 @@ export class LightingEngine {
     };
 
     // Find the primary outer shadow layer (contact or ambient) for Fabric's native shadow
-    const activeOuterLayer = state.layers.find(
-      (l) => l.enabled && (l.type === "contact" || l.type === "ambient")
-    );
+    const contact = state.layers.find((l) => l.type === "contact" && l.enabled && l.opacity > 0);
+    const ambient = state.layers.find((l) => l.type === "ambient" && l.enabled && l.opacity > 0);
+    const activeOuterLayer = contact ?? ambient;
 
-    if (activeOuterLayer && state.distance >= 0 && activeOuterLayer.opacity > 0) {
+    if (activeOuterLayer) {
       const shadowColor = hexToRgba(activeOuterLayer.color, activeOuterLayer.opacity);
       obj.set(
         "shadow",
@@ -161,9 +161,11 @@ export class LightingEngine {
 
     // If object has a native shadow but no custom lightingState, convert it to a subtle state
     if (obj.shadow && obj.shadow instanceof Shadow) {
+      const { offsetX, offsetY, blur } = obj.shadow;
+      const color = new Color(obj.shadow.color);
       return {
-        angle: 90,
-        distance: Math.round(obj.shadow.offsetY || 4),
+        angle: offsetX || offsetY ? (Math.atan2(offsetY, offsetX) * 180 / Math.PI + 360) % 360 : 90,
+        distance: Math.round(Math.hypot(offsetX, offsetY)),
         presetId: "custom",
         layers: [
           {
@@ -171,11 +173,11 @@ export class LightingEngine {
             name: "Contact Shadow",
             type: "contact",
             enabled: true,
-            color: obj.shadow.color || "#0f172a",
-            opacity: 0.12,
-            blur: obj.shadow.blur || 6,
-            offsetX: obj.shadow.offsetX || 0,
-            offsetY: obj.shadow.offsetY || 3,
+            color: `#${color.toHex()}`,
+            opacity: color.getAlpha(),
+            blur,
+            offsetX,
+            offsetY,
           },
         ],
       };

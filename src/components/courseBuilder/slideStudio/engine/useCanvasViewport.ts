@@ -30,9 +30,9 @@ export function useCanvasViewport(initialRatio: StudioAspectRatio = "16:9") {
       if (containerW <= 0 || containerH <= 0) {
         return { scale: 1, panX: 0, panY: 0 };
       }
-      const pad = CANVAS_LIMITS.VIEWPORT_PADDING * 2;
-      const availableW = Math.max(100, containerW - pad);
-      const availableH = Math.max(100, containerH - pad);
+      const padding = Math.min(CANVAS_LIMITS.VIEWPORT_PADDING, containerW / 8, containerH / 8);
+      const availableW = containerW - padding * 2;
+      const availableH = containerH - padding * 2;
 
       const currentArtboard = ARTBOARD_PRESETS[ratioRef.current];
       const scaleX = availableW / currentArtboard.width;

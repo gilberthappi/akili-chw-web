@@ -3,6 +3,7 @@ import { Upload, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { CourseSlide } from "@/types/courseBuilder.d";
 import { uploadSlideFile } from "@/services/course.service";
+import { createCourseContentId } from "./createCourseContentId";
 
 interface SlideUploadProps {
   onSlideAdded: (slides: CourseSlide[]) => void;
@@ -49,7 +50,7 @@ export default function SlideUpload({ onSlideAdded, currentOrder }: SlideUploadP
       try {
         const fileUrl = await uploadSlideFile(file);
         newSlides.push({
-          id: `slide-${Date.now()}-${i}`,
+          id: createCourseContentId(),
           title: file.name.replace(/\.[^/.]+$/, ""),
           fileType: getFileType(file.name),
           fileUrl,
