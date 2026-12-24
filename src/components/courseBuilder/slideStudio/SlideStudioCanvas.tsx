@@ -67,6 +67,10 @@ function restoreParagraphText(node: Record<string, unknown>, artboardWidth: numb
       objects: node.objects.map((object) => restoreParagraphText(object, artboardWidth)),
     };
   }
+  const isHeading = typeof node.fontSize === "number" && node.fontSize > 24;
+  if ((node.type === Textbox.type || node.type === "textbox") && isHeading && !node.path) {
+    return { ...node, splitByGrapheme: true };
+  }
   if (
     (node.type === "IText" || node.type === "i-text") &&
     !node.path &&
@@ -76,6 +80,7 @@ function restoreParagraphText(node: Record<string, unknown>, artboardWidth: numb
     return {
       ...node,
       type: Textbox.type,
+      splitByGrapheme: isHeading,
       width: Math.min(Math.ceil(node.width), artboardWidth / scaleX),
     };
   }
@@ -602,6 +607,8 @@ export const SlideStudioCanvas = forwardRef<
       const artboard = viewport.artboard;
       const text = new Textbox(content, {
         width: Math.min(640, artboard.width * 0.65),
+        // Allow the side handles to shrink past the longest word.
+        splitByGrapheme: fontSize > 24,
         left: artboard.width / 2,
         top: artboard.height * 0.45,
         originX: "center",
